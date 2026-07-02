@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SNS 속 임포스터</title>
+<style>
+  /* =========================================================
+     공통 변수 / 리셋
+  ========================================================= */
+  :root{
+    --bg1:#0d0714;
+    --bg2:#1c0f24;
+    --primary:#8a5cff;
+    --primary-dark:#5c34c9;
+    --red:#ff4d5e;
+    --red-dark:#c0392b;
+    --green:#2ecc71;
+    --yellow:#ffca3a;
+    --card-radius:16px;
+    --shadow: 0 8px 24px rgba(0,0,0,0.45);
+    --panel-bg:#1c1224;
+    --panel-border:#3a2748;
+    --text-light:#f1e9fb;
+    --text-muted:#b3a3c4;
+    font-family: "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; min-height:100%; }
+  /* 조금 으스스한 느낌을 주는 어두운 배경 - 안개처럼 흐릿한 보라/붉은 빛이 감도는 그라디언트 */
+  body{
+    background:
+      radial-gradient(circle at 15% 10%, rgba(138,92,255,0.25), transparent 55%),
+      radial-gradient(circle at 85% 85%, rgba(255,77,94,0.18), transparent 55%),
+      linear-gradient(160deg, #0a0510 0%, #170b22 50%, #0d0712 100%);
+    background-attachment: fixed;
+    min-height:100vh;
+    padding:16px;
+    position:relative;
+    overflow-x:hidden;
+    color: var(--text-light);
+  }
+  /* 배경을 심심하지 않게 만들어주는 흐릿한 보라/붉은 안개 장식 - 클릭에 방해되지 않도록 pointer-events 제거 */
+  .bg-blobs{ position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none; }
+  .bg-blobs .blob{ position:absolute; border-radius:50%; filter:blur(90px); opacity:0.35; }
+  .bg-blobs .blob1{ width:320px; height:320px; background:#6a2fd6; top:-90px; left:-90px; }
+  .bg-blobs .blob2{ width:360px; height:360px; background:#ff4d5e; bottom:-110px; right:-90px; }
+  .bg-blobs .blob3{ width:240px; height:240px; background:#3a1f6b; top:45%; left:65%; }
+  .bg-blobs .blob4{ width:200px; height:200px; background:#7a1030; top:65%; left:5%; }
+  .app{ width:100%; max-width:1000px; margin:0 auto; position:relative; }
+
+  .screen{ display:none; animation: fadeIn .35s ease; }
+  .screen.active{ display:block; }
+  @keyframes fadeIn{ from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);} }
+
+  .panel{
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: var(--card-radius);
+    box-shadow: var(--shadow), 0 0 50px rgba(138,92,255,0.08);
+    padding: 28px 24px;
+    color: var(--text-light);
+  }
+
+  .big-btn{
+    background: var(--primary);
+    color:#fff;
+    border:none;
+    border-radius: 40px;
+    padding: 14px 42px;
+    font-size:1.1rem;
+    font-weight:700;
+    cursor:pointer;
+    box-shadow: 0 6px 0 var(--primary-dark);
+    transition: transform .08s ease;
+  }
+  .big-btn:active{ transform: translateY(4px); box-shadow: 0 2px 0 var(--primary-dark); }
+
+  /* =========================================================
+     시작 화면
+  ========================================================= */
+  #startScreen .panel{ text-align:center; }
+  #startScreen h1{
+    font-size:2.1rem; margin:6px 0 4px; color:#ff6b81;
+    text-shadow: 0 0 16px rgba(255,77,94,0.55);
+  }
+  #startScreen .emoji-row{ font-size:2.4rem; margin-bottom:8px; }
+  #startScreen p{
+    color: var(--text-muted); line-height:1.6; font-size:1.02rem;
+    max-width:560px; margin:14px auto 22px;
+  }
+  #startScreen p b{ color: var(--text-light); }
+  #startScreen .howto{
+    background:#150c1c; border:1px solid var(--panel-border); border-radius:12px; padding:14px 18px;
+    text-align:left; margin:0 auto 22px; max-width:560px;
+    font-size:0.95rem; color: var(--text-muted);
+  }
+  #startScreen .howto b{ color:#c9a8ff; }
+
+  /* =========================================================
+     게임 화면 - 상단 HUD
+  ========================================================= */
+  .hud{
+    display:flex; flex-wrap:wrap; gap:10px; align-items:center;
+    justify-content:space-between;
+    background: var(--panel-bg); border:1px solid var(--panel-border); border-radius:14px; box-shadow:var(--shadow);
+    padding:12px 16px; margin-bottom:14px; font-weight:700; color: var(--text-light);
+  }
+  .hud-item{
+    display:flex; align-items:center; gap:6px; font-size:0.9rem;
+    background:#150c1c; padding:6px 12px; border-radius:20px; white-space:nowrap;
+    border:1px solid var(--panel-border);
+  }
+  .hud-item.trust{ background:rgba(46,204,113,0.12); color:#7cffb2; border-color:rgba(46,204,113,0.35); }
+  .hud-item.time.warn{ background:rgba(255,77,94,0.18); color:#ff9aa5; border-color:rgba(255,77,94,0.4); }
+
+  #reportBar{
+    display:flex; justify-content:center; margin-bottom:14px;
+  }
+  #reportBtn{
+    width:100%; max-width:420px;
+    border:none; background: var(--red); color:#fff;
+    font-weight:800; font-size:1.05rem; padding:14px;
+    border-radius:14px; cursor:pointer;
+    box-shadow: 0 4px 0 var(--red-dark);
+    transition: transform .08s ease;
+  }
+  #reportBtn:active:not(:disabled){ transform:translateY(3px); box-shadow:0 1px 0 var(--red-dark); }
+  #reportBtn:disabled{ opacity:.5; cursor:not-allowed; }
+
+  /* =========================================================
+     SNS 피드 그리드 & 게시물 카드
+  ========================================================= */
+  /* 한 줄에 최대 3개까지만 보이도록 고정 (화면이 좁아지면 2개 -> 1개로 줄어듦) */
+  .feed-grid{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap:20px;
+  }
+  @media (max-width:760px){
+    .feed-grid{ grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width:480px){
+    .feed-grid{ grid-template-columns: 1fr; }
+  }
+  /* 모든 카드가 항상 똑같은 크기가 되도록, 내부 요소(사진/아이콘줄/좋아요/캡션/시간)의
+     높이를 전부 고정값으로 맞춰서 내용 길이와 상관없이 카드 전체 높이가 동일하게 만듭니다. */
+  .post-card{
+    position:relative;
+    background:#fff;
+    border:3px solid transparent;
+    border-radius: var(--card-radius);
+    box-shadow: var(--shadow);
+    overflow:hidden;
+    cursor:pointer;
+    user-select:none;
+    display:flex;
+    flex-direction:column;
+    transition: transform .1s ease, border-color .15s ease, box-shadow .15s ease;
+  }
+  .post-card:active{ transform: scale(0.98); }
+  /* 선택(의심 신고)된 카드는 눈에 확 띄도록 빨간 테두리 + 그림자 강조 */
+  .post-card.selected{
+    border-color: var(--red);
+    box-shadow: 0 0 0 4px rgba(255,77,94,0.18), var(--shadow);
+  }
+
+  /* ---- 헤더: 프로필 링(아바타) + 이름 + 점 3개 메뉴 아이콘 (항상 같은 높이) ---- */
+  .post-card-header{
+    display:flex; align-items:center; gap:11px;
+    height:64px; padding:0 16px;
+    flex-shrink:0;
+  }
+  .post-avatar-ring{
+    width:46px; height:46px; border-radius:50%; flex-shrink:0;
+    padding:2.5px;
+    background: linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5);
+  }
+  .post-avatar{
+    width:100%; height:100%; border-radius:50%;
+    background:#fff;
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.3rem;
+  }
+  .post-meta{ min-width:0; flex:1; }
+  .post-name{
+    font-weight:800; font-size:0.98rem; color:#20263d;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .verified-badge{ color:var(--primary); }
+  .post-menu-dots{ color:#8a93a6; font-weight:900; letter-spacing:1px; flex-shrink:0; font-size:1.2rem; }
+
+  /* ---- 사진 영역: 정사각형 고정 비율 + 큰 이모지로 표현 (모든 카드에서 위치·크기 동일) ---- */
+  .post-image-wrap{ position:relative; width:100%; aspect-ratio:1/1; flex-shrink:0; }
+  .post-image{
+    width:100%; height:100%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:5rem;
+  }
+  .suspect-overlay{
+    position:absolute; inset:0;
+    background:rgba(255,77,94,0.55);
+    display:flex; align-items:center; justify-content:center;
+    color:#fff; font-weight:900; font-size:1.3rem;
+    text-shadow:0 2px 4px rgba(0,0,0,0.3);
+  }
+
+  /* ---- 아이콘 줄(하트/댓글/공유/북마크) : 항상 같은 높이, 장식용 ---- */
+  .post-actions{
+    display:flex; align-items:center; gap:14px;
+    height:50px; padding:0 16px;
+    font-size:1.4rem; color:#20263d;
+    flex-shrink:0;
+  }
+  .post-actions .spacer{ flex:1; }
+  .post-actions .bookmark{ color:#20263d; }
+
+  /* ---- 좋아요 수 (항상 같은 위치) ---- */
+  .post-likes{
+    height:26px; padding:0 16px;
+    font-weight:800; font-size:0.94rem; color:#20263d;
+    flex-shrink:0;
+  }
+
+  /* ---- 캡션: 두 줄 높이로 고정 + 넘치면 말줄임 -> 글 길이가 달라도 카드 높이 동일 ---- */
+  .post-caption{
+    height:3em; line-height:1.5em;
+    padding:4px 16px 0;
+    font-size:0.9rem; color:#333;
+    overflow:hidden;
+    display:-webkit-box;
+    -webkit-line-clamp:2;
+    -webkit-box-orient:vertical;
+    flex-shrink:0;
+  }
+  .post-caption b{ color:#20263d; margin-right:4px; }
+
+  /* ---- 계정 아이디 + 올린 날짜·시간: 항상 같은 자리에 2줄로 고정 표시 ---- */
+  .post-footer{
+    padding:8px 16px 16px;
+    flex-shrink:0;
+  }
+  .post-handle-line{
+    font-size:0.78rem; font-weight:700; color:#7b8494;
+  }
+  .post-datetime-line{
+    font-size:0.72rem; color:#a3a9b8; margin-top:3px; letter-spacing:0.2px;
+  }
+
+  /* =========================================================
+     긴급 회의 결과(스테이지 결과) 화면
+  ========================================================= */
+  .meeting-header{ text-align:center; margin-bottom:16px; }
+  .meeting-header .meeting-icon{ font-size:2.6rem; }
+  .meeting-header h2{ color:#ff6b81; text-shadow:0 0 14px rgba(255,77,94,0.5); margin:6px 0 2px; }
+  .meeting-header p{ color: var(--text-muted); margin:0; }
+
+  .meeting-stats{
+    display:flex; gap:10px; justify-content:center; flex-wrap:wrap;
+    margin-bottom:14px;
+  }
+  .meeting-stats .stat-box{
+    background:#150c1c; border:1px solid var(--panel-border);
+    border-radius:12px; padding:10px 18px; text-align:center;
+    min-width:140px;
+  }
+  .meeting-stats .stat-box .num{ font-size:1.3rem; font-weight:800; color:#c9a8ff; }
+  .meeting-stats .stat-box .num.negative{ color:#ff8a95; }
+  .meeting-stats .stat-box .label{ font-size:0.78rem; color: var(--text-muted); }
+
+  .spread-damage-box{
+    background:rgba(255,77,94,0.12); border:1px solid rgba(255,77,94,0.4); color:#ff9aa5;
+    border-radius:12px; padding:12px 16px; margin-bottom:16px;
+    font-size:0.9rem; font-weight:700; text-align:center;
+  }
+  .spread-damage-box.safe{
+    background:rgba(46,204,113,0.1); border-color:rgba(46,204,113,0.4); color:#7cffb2;
+  }
+
+  /* ---- 결과 리캡 그리드: 진짜는 흑백, 가짜(임포스터)는 컬러로 표시 ---- */
+  .recap-grid{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap:20px;
+    margin-bottom:20px;
+    align-items:end; /* 임포스터 설명이 위에 붙는 칸도 아래쪽 카드 높이가 맞춰지도록 */
+  }
+  @media (max-width:760px){ .recap-grid{ grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width:480px){ .recap-grid{ grid-template-columns: 1fr; } }
+
+  .recap-cell{ display:flex; flex-direction:column; }
+  .recap-card{ cursor:default; }
+  .recap-card:active{ transform:none; }
+  /* 진짜 게시물이었던 카드는 흑백 처리 -> "더 이상 신경쓰지 않아도 되는 평범한 게시물" 느낌 */
+  .recap-card.is-real{ filter:grayscale(1) opacity(0.75); }
+  /* 임포스터(가짜) 게시물은 컬러 그대로 + 빨간 테두리로 눈에 띄게 강조 */
+  .recap-card.is-fake{
+    box-shadow: 0 0 0 3px var(--red), 0 0 24px rgba(255,77,94,0.45);
+  }
+  .recap-status-badge{
+    position:absolute; top:10px; left:10px; z-index:2;
+    font-size:0.72rem; font-weight:800; color:#fff;
+    padding:4px 10px; border-radius:12px;
+    box-shadow:0 2px 6px rgba(0,0,0,0.3);
+  }
+  .recap-status-badge.caught{ background:var(--green); }
+  .recap-status-badge.missed{ background:var(--red-dark); }
+  .recap-status-badge.wrong{ background:#ff9f1c; }
+
+  /* ---- 임포스터 캐릭터(어몽어스 크루메이트 스타일) ---- */
+  .crew-row{ display:flex; justify-content:center; gap:16px; margin:14px 0 20px; }
+  .crewmate{
+    position:relative;
+    width:42px; height:50px;
+    border-radius: 50% 50% 42% 42% / 58% 58% 42% 42%;
+    flex-shrink:0;
+  }
+  .crewmate::after{ /* 등에 멘 가방 */
+    content:"";
+    position:absolute;
+    right:-7px; top:13px;
+    width:11px; height:18px;
+    border-radius:4px;
+    background: rgba(0,0,0,0.25);
+  }
+  .crewmate-visor{
+    position:absolute;
+    top:9px; left:6px;
+    width:26px; height:16px;
+    background:#bdeeff;
+    border:2px solid #eafaff;
+    border-radius:50% 50% 50% 20%;
+    transform:rotate(-8deg);
+    box-shadow: inset -3px -2px 0 rgba(0,0,0,0.08);
+  }
+  .crewmate.blue{ background:#3d7bff; }
+  .crewmate.green{ background:#2ecc71; }
+  .crewmate.yellow{ background:#ffca3a; }
+  .crewmate.impostor{ background: var(--red); filter: drop-shadow(0 0 8px rgba(255,77,94,0.7)); }
+  .crewmate-fake-badge{
+    position:absolute; top:-14px; left:50%; transform:translateX(-50%);
+    font-size:1rem;
+  }
+
+  /* ---- 임포스터 리빌: 게시물 바로 위에서 캐릭터가 말풍선으로 왜 가짜인지 설명 ----
+     (다크 배경 + 밝은 텍스트 조합으로 가독성을 확실히 확보했습니다) */
+  .impostor-reveal{
+    display:flex; gap:12px; align-items:flex-start;
+    background: linear-gradient(160deg, #3a0f1c 0%, #1c0a12 100%);
+    border: 2px solid var(--red);
+    border-radius:14px;
+    padding:14px 16px;
+    margin-bottom:12px;
+    box-shadow: 0 0 22px rgba(255,77,94,0.4), inset 0 0 30px rgba(0,0,0,0.35);
+  }
+  .impostor-reveal .crewmate{ margin-top:2px; }
+  .impostor-reveal-body{ flex:1; min-width:0; }
+  .impostor-reveal-title{
+    font-weight:900; color:#ffd1d6; font-size:0.92rem; margin-bottom:8px;
+    line-height:1.4;
+  }
+  .impostor-reveal-title .who{ color:#fff; }
+  .reason-chips{ display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
+  .chip{
+    background:rgba(255,77,94,0.2); color:#ffe1e4; font-weight:700;
+    border:1px solid rgba(255,77,94,0.5);
+    font-size:0.74rem; padding:3px 10px; border-radius:14px;
+  }
+  .impostor-reveal p.explain-text{
+    color:#f5e9ec; font-size:0.86rem; line-height:1.65; margin:8px 0 0;
+  }
+  .catch-status{
+    margin-top:10px; font-weight:800; font-size:0.8rem;
+    padding:6px 10px; border-radius:8px; display:inline-block;
+  }
+  .catch-status.ok{ background:rgba(46,204,113,0.18); color:#a8ffce; }
+  .catch-status.bad{ background:rgba(255,77,94,0.2); color:#ffc4c9; }
+
+  .key-msg{
+    background:#2a2010; border-left:4px solid var(--yellow);
+    padding:12px 16px; border-radius:10px; font-size:0.85rem;
+    color:#f2dfa8; line-height:1.6; margin-bottom:18px;
+  }
+  .key-msg ul{ margin:6px 0 0; padding-left:18px; }
+
+  .perfect-banner{
+    background:rgba(46,204,113,0.12); border:1px solid rgba(46,204,113,0.4); color:#7cffb2; font-weight:800; text-align:center;
+    padding:10px; border-radius:10px; margin-bottom:16px;
+  }
+
+  /* =========================================================
+     최종 결과 화면
+  ========================================================= */
+  #finalScreen .panel{ text-align:center; }
+  #finalScreen h2{ color:#ff6b81; text-shadow:0 0 14px rgba(255,77,94,0.5); font-size:1.8rem; margin-top:4px; }
+  .rank-box{
+    display:flex; align-items:center; justify-content:center; gap:16px;
+    background:#150c1c; border:1px solid var(--panel-border); border-radius:16px; padding:16px; margin:14px 0;
+  }
+  .rank-grade{
+    font-size:3rem; font-weight:900; color:#c9a8ff;
+    width:70px; height:70px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    background:#1c1224; border:1px solid var(--panel-border); border-radius:50%; box-shadow:0 0 16px rgba(138,92,255,0.4);
+  }
+  .rank-info{ text-align:left; }
+  .rank-title{ font-weight:800; color:#f1e9fb; font-size:1.1rem; }
+  .result-grid{
+    display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin:20px 0;
+  }
+  .result-stat{
+    background:#150c1c; border:1px solid var(--panel-border); border-radius:12px; padding:16px 22px; min-width:120px;
+  }
+  .result-stat .num{ font-size:1.5rem; font-weight:800; color:#c9a8ff; }
+  .result-stat .label{ font-size:0.8rem; color: var(--text-muted); margin-top:4px; }
+</style>
+</head>
+<body>
+<div class="bg-blobs" aria-hidden="true">
+  <span class="blob blob1"></span>
+  <span class="blob blob2"></span>
+  <span class="blob blob3"></span>
+  <span class="blob blob4"></span>
+</div>
+<div class="app">
+
+  <!-- =========================================================
+       1) 시작 화면
+  ========================================================= -->
+  <div id="startScreen" class="screen active">
+    <div class="panel">
+      <div class="emoji-row">🕵️📱🚨</div>
+      <h1>SNS 속 임포스터</h1>
+      <div class="crew-row" aria-hidden="true">
+        <div class="crewmate blue"><div class="crewmate-visor"></div></div>
+        <div class="crewmate green"><div class="crewmate-visor"></div></div>
+        <div class="crewmate yellow"><div class="crewmate-visor"></div></div>
+        <div class="crewmate impostor"><div class="crewmate-visor"></div><div class="crewmate-fake-badge">❓</div></div>
+      </div>
+      <p>SNS 피드 속에 숨어 있는 <b>가짜뉴스 · 딥페이크 · 사칭 계정 임포스터</b>를 찾아 신고하세요!<br>
+      하지만 조심하세요 — 진짜 게시물을 잘못 신고하면 감점돼요.</p>
+      <div class="howto">
+        <b>이렇게 플레이해요</b><br>
+        1. 게시물 카드를 클릭하면 "의심" 상태로 표시돼요. 다시 클릭하면 해제돼요.<br>
+        2. 의심되는 게시물을 모두 고른 뒤 <b>신고하기</b> 버튼을 누르세요.<br>
+        3. 시간이 다 되면 자동으로 신고 처리돼요.<br>
+        4. 모든 게시물을 의심하면 안 돼요 — 과잉 의심도 감점 대상이에요!
+      </div>
+      <button class="big-btn" id="startBtn">게임 시작하기</button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       2) 게임 화면 (SNS 피드)
+  ========================================================= -->
+  <div id="gameScreen" class="screen">
+    <div class="hud">
+      <div class="hud-item">🏁 스테이지 <span id="hudStage">1</span>/<span id="hudStageTotal">3</span></div>
+      <div class="hud-item time" id="hudTimeWrap">⏱ <span id="hudTime">45</span>초</div>
+      <div class="hud-item">⭐ 점수 <span id="hudScore">0</span></div>
+      <div class="hud-item trust">🤝 시민 신뢰도 <span id="hudTrust">100%</span> <span id="hudTrustEmoji">😊</span></div>
+      <div class="hud-item">🚩 선택한 게시물 <span id="hudSelected">0</span>개</div>
+    </div>
+
+    <div id="reportBar">
+      <button id="reportBtn">🚨 신고하기</button>
+    </div>
+
+    <div class="feed-grid" id="feedGrid"><!-- JS가 게시물 카드를 여기에 렌더링합니다 --></div>
+  </div>
+
+  <!-- =========================================================
+       3) 긴급 회의 결과 (스테이지별 결과) 화면
+  ========================================================= -->
+  <div id="meetingScreen" class="screen">
+    <div class="panel">
+      <div class="meeting-header">
+        <div class="meeting-icon">🚨</div>
+        <h2>긴급 회의가 열렸습니다!</h2>
+        <p>진짜 임포스터는 누구였을까요?</p>
+      </div>
+
+      <div class="meeting-stats">
+        <div class="stat-box">
+          <div class="num" id="meetingScoreDelta">+0</div>
+          <div class="label">이번 스테이지 점수</div>
+        </div>
+        <div class="stat-box">
+          <div class="num" id="meetingTrustDelta">+0%</div>
+          <div class="label">시민 신뢰도 변화</div>
+        </div>
+      </div>
+
+      <div id="perfectBanner" class="perfect-banner" style="display:none;">
+        🎉 완벽한 팩트체크! 가짜 게시물을 모두 찾고, 진짜는 잘못 신고하지 않았어요!
+      </div>
+
+      <div id="spreadDamageBox" class="spread-damage-box"><!-- JS가 채웁니다 --></div>
+
+      <!-- 진짜 게시물은 흑백, 임포스터(가짜) 게시물은 컬러로 표시되는 리캡 그리드.
+           가짜였던 게시물은 칸 안에서 캐릭터 설명이 게시물 바로 위에 붙어서 나옵니다. -->
+      <div class="recap-grid" id="recapGrid"><!-- JS가 채웁니다 --></div>
+
+      <div class="key-msg">
+        💡 게시물을 판단할 땐 이걸 꼭 확인하세요.
+        <ul>
+          <li>출처가 명확한가요?</li>
+          <li>날짜가 최신인가요?</li>
+          <li>공식 계정(인증 배지)이 맞나요?</li>
+          <li>원본 링크나 원본 영상이 있나요?</li>
+          <li>여러 신뢰할 수 있는 매체에서도 같은 소식을 전하나요?</li>
+          <li>이미지나 영상만 보고 진짜/가짜를 단정하지 않기!</li>
+        </ul>
+      </div>
+
+      <button class="big-btn" id="meetingNextBtn" style="width:100%;">다음 스테이지</button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       4) 최종 결과 화면
+  ========================================================= -->
+  <div id="finalScreen" class="screen">
+    <div class="panel">
+      <div class="emoji-row">🏆</div>
+      <h2>최종 결과</h2>
+      <div class="rank-box">
+        <div class="rank-grade" id="rankGrade">S</div>
+        <div class="rank-info">
+          <div class="rank-emoji" id="rankEmoji">🏆</div>
+          <div class="rank-title" id="rankTitle">팩트체크 마스터</div>
+        </div>
+      </div>
+      <div class="result-grid">
+        <div class="result-stat"><div class="num" id="finalScore">0</div><div class="label">최종 점수</div></div>
+        <div class="result-stat"><div class="num" id="finalTrust">100%</div><div class="label">최종 시민 신뢰도</div></div>
+        <div class="result-stat"><div class="num" id="finalCaught">0/0</div><div class="label">찾아낸 임포스터</div></div>
+      </div>
+      <div class="key-msg" style="text-align:left;">
+        기억하세요! 이상한 점이 있다고 해서 무조건 가짜인 것은 아닙니다.<br>
+        <b>출처 · 날짜 · 공식 계정 · 원본 링크 · 여러 매체의 교차 확인</b>을 습관화하세요.
+      </div>
+      <button class="big-btn" id="restartBtn">다시 하기</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* =========================================================
+     스테이지 & 게시물 데이터
+     - 나중에 게시물을 추가/수정하려면 이 배열만 편집하면 됩니다.
+     - isFake:true 인 게시물만 "임포스터"이며, reasons/explanation/spread 필드를 가집니다.
+  ========================================================= */
+  const stages = [
+    /* ---------------- Stage 1 : 쉬움 (6개 중 1개 임포스터) ---------------- */
+    {
+      timeLimit: 45,
+      posts: [
+        {
+          id:"s1-1", avatar:"🍱", avatarBg:"#ffe9c7", name:"학교 급식실", handle:"@school_meal", datetime:"2026.07.02 · 13:10",
+          verified:false, text:"오늘 점심 메뉴: 김치찌개, 계란말이, 잡곡밥, 우유 🍚", likes:32, comments:4, shares:1,
+          isFake:false
+        },
+        {
+          id:"s1-2", avatar:"🎉", avatarBg:"#ffe0f0", name:"학생회 공식", handle:"@student_council", datetime:"2026.06.28 · 11:05",
+          verified:false, text:"이번 주 금요일 가을 축제 사진 모음이에요! 다들 즐거웠나요? 🎉📸", likes:88, comments:12, shares:5,
+          isFake:false
+        },
+        {
+          id:"s1-3", avatar:"📰", avatarBg:"#ffd6d6", name:"연예속보닷컴", handle:"@yeonye_news00", datetime:"2026.07.02 · 14:02",
+          verified:false, text:"충격! 유명 배우 OOO 사망설 확산중.. 정말 안타깝습니다 ㅠㅠ", likes:410, comments:230, shares:190,
+          isFake:true,
+          reasons:["출처 없음","자극적인 제목","공식 기사 없음"],
+          explanation:"연예인 사망·사고 소식은 소속사나 공식 언론사를 통해 먼저 확인되는 경우가 많습니다. 출처가 없고 감정을 자극하는 제목의 소식은 추가 확인 없이 공유하면 위험합니다.",
+          spread: 15000
+        },
+        {
+          id:"s1-4", avatar:"🐶", avatarBg:"#e3f2ff", name:"멍멍이집사", handle:"@dog_lover_kr", datetime:"2026.07.01 · 09:20",
+          verified:false, text:"오늘 산책 완전 신났어요 🐶💕 날씨가 너무 좋더라구요", likes:56, comments:9, shares:1,
+          isFake:false
+        },
+        {
+          id:"s1-5", avatar:"⛅", avatarBg:"#d8f5e3", name:"기상청 공식", handle:"@kma_official", datetime:"2026.07.02 · 12:15",
+          verified:true, text:"오늘 오후 전국 대체로 맑음, 낮 최고기온 24도로 나들이하기 좋은 날씨입니다 ☀️", likes:120, comments:6, shares:22,
+          isFake:false
+        },
+        {
+          id:"s1-6", avatar:"🎬", avatarBg:"#e8e0ff", name:"영화소식", handle:"@movie_news_kr", datetime:"2026.06.25 · 10:40",
+          verified:false, text:"이번 주 개봉하는 신작 애니메이션, 예매율 1위를 기록했다고 하네요! 🎬", likes:74, comments:11, shares:8,
+          isFake:false
+        }
+      ]
+    },
+
+    /* ---------------- Stage 2 : 보통 (8개 중 2개 임포스터) ---------------- */
+    {
+      timeLimit: 50,
+      posts: [
+        {
+          id:"s2-1", avatar:"🏛️", avatarBg:"#d8e0ff", name:"국민안전처_공식", handle:"@gov_safe_0fficial", datetime:"2026.07.02 · 15:00",
+          verified:false, text:"정부 공식 발표: 오늘 밤부터 전국 통행 제한이 시행됩니다.", likes:520, comments:340, shares:410,
+          isFake:true,
+          reasons:["사칭 계정","인증 배지 없음","공식 링크 없음"],
+          explanation:"공식 기관처럼 보이는 이름을 쓰지만 인증 배지가 없고, 실제 정부 공지로 연결되는 링크가 없습니다. 진짜 정부 발표는 공식 홈페이지·인증된 SNS 계정에서 함께 확인할 수 있습니다.",
+          spread: 20000
+        },
+        {
+          id:"s2-2", avatar:"📰", avatarBg:"#ffd6d6", name:"속보전달왕", handle:"@breaking_now99", datetime:"2021.05.03 · 09:14",
+          verified:false, text:"충격! 내일부터 전국 학교 전면 휴교 확정!!", likes:980, comments:560, shares:720,
+          isFake:true,
+          reasons:["오래된 기사 재활용","작성 날짜 불일치","출처 불명확"],
+          explanation:"올린 날짜가 2021년인데 오늘 새 소식처럼 퍼지고 있습니다. 오래된 글이 최근 소식으로 둔갑해 재활용되는 경우가 많으니 날짜를 꼭 확인해야 합니다.",
+          spread: 17000
+        },
+        {
+          id:"s2-3", avatar:"⚾", avatarBg:"#fff0d0", name:"OO고 야구부", handle:"@ooschool_baseball", datetime:"2026.06.29 · 08:30",
+          verified:false, text:"지난 주말 지역 대회에서 우승했습니다! 응원해주신 모든 분들 감사합니다 🏆", likes:145, comments:20, shares:6,
+          isFake:false
+        },
+        {
+          id:"s2-4", avatar:"🚇", avatarBg:"#d8f5e3", name:"지하철 2호선 공식", handle:"@subway_line2", datetime:"2026.07.02 · 13:45",
+          verified:true, text:"신호 점검으로 일부 구간 열차가 5분가량 지연되고 있습니다. 이용에 참고 바랍니다.", likes:60, comments:14, shares:9,
+          isFake:false
+        },
+        {
+          id:"s2-5", avatar:"🍱", avatarBg:"#ffe9c7", name:"학교 급식실", handle:"@school_meal", datetime:"2026.07.02 · 12:50",
+          verified:false, text:"오늘 점심 메뉴: 돈까스, 미역국, 볶음밥, 요구르트 😋", likes:41, comments:3, shares:0,
+          isFake:false
+        },
+        {
+          id:"s2-6", avatar:"☕", avatarBg:"#f0e0d0", name:"동네카페 원두향", handle:"@wondu_cafe", datetime:"2026.06.30 · 10:20",
+          verified:false, text:"신메뉴 흑임자라떼 출시했어요! 오늘 방문 고객님께는 쿠키 한 개 서비스 🍪", likes:33, comments:5, shares:2,
+          isFake:false
+        },
+        {
+          id:"s2-7", avatar:"📚", avatarBg:"#e0e8ff", name:"도서관 독서골든벨", handle:"@library_quiz", datetime:"2026.06.24 · 09:35",
+          verified:false, text:"다음 달 독서 골든벨 대회 참가 신청을 받습니다. 많은 참여 바랍니다 📚", likes:27, comments:2, shares:1,
+          isFake:false
+        },
+        {
+          id:"s2-8", avatar:"🌳", avatarBg:"#e3f2ff", name:"주말나들이", handle:"@weekend_walk", datetime:"2026.06.21 · 07:55",
+          verified:false, text:"근처 공원에 나들이 다녀왔어요. 단풍이 정말 예쁘네요 🍁", likes:52, comments:6, shares:3,
+          isFake:false
+        }
+      ]
+    },
+
+    /* ---------------- Stage 3 : 어려움 (10개 중 3개 임포스터) ---------------- */
+    {
+      timeLimit: 60,
+      posts: [
+        {
+          id:"s3-1", avatar:"📸", avatarBg:"#ffd6d6", name:"연예뒷담화", handle:"@yeonye_gossip", datetime:"2026.07.02 · 15:20",
+          verified:false, text:"유명 배우 열애설 포착?! AI가 만든 것 같은 이 사진 실화인가요 ㄷㄷ", likes:1200, comments:890, shares:650,
+          isFake:true,
+          reasons:["손가락이 부자연스러움","배경 글자가 깨짐","원본 이미지 출처 없음"],
+          explanation:"이미지 속 손가락이나 배경 글자가 부자연스러운 것은 AI 생성 이미지에서 가끔 나타나는 신호입니다. 다만 이것만으로 단정하지 말고 원본 이미지의 출처가 있는지 함께 확인해야 합니다.",
+          spread: 25000
+        },
+        {
+          id:"s3-2", avatar:"🎥", avatarBg:"#ffe0d0", name:"시사이슈방", handle:"@issue_room24", datetime:"2026.07.02 · 14:50",
+          verified:false, text:"정치인 OOO 충격 발언 영상 공개! 이거 실제 맞나요??", likes:2100, comments:1500, shares:1800,
+          isFake:true,
+          reasons:["원본 영상 없음","한 계정에서만 확산","공식 보도 없음"],
+          explanation:"진짜 발언이라면 방송사나 여러 언론사의 원본 영상·기사로 확인할 수 있어야 합니다. 이 영상은 원본이 없고 특정 계정 하나에서만 빠르게 퍼지고 있어 딥페이크 가능성을 의심하고 추가 확인이 필요합니다.",
+          spread: 30000
+        },
+        {
+          id:"s3-3", avatar:"🎁", avatarBg:"#ffe6f0", name:"기프티콘드림", handle:"@gift_dream2024", datetime:"2026.06.30 · 14:00",
+          verified:false, text:"지금 참여하면 스타벅스 기프티콘 100% 증정! 링크 클릭하고 정보만 입력하세요 🎁", likes:670, comments:340, shares:520,
+          isFake:true,
+          reasons:["피싱 링크 의심","계정 생성일이 최근","댓글이 반복됨"],
+          explanation:"'100% 증정'처럼 지나치게 좋은 조건과 개인정보 입력을 유도하는 링크는 피싱일 가능성이 높습니다. 계정을 최근에 만들었고 댓글도 비슷한 문장이 반복되는 것은 조작된 반응일 수 있습니다.",
+          spread: 12000
+        },
+        {
+          id:"s3-4", avatar:"📋", avatarBg:"#e8e0ff", name:"학교 공지", handle:"@school_notice", datetime:"2026.06.29 · 12:00",
+          verified:false, text:"다음 주 월요일은 재량휴업일로 등교하지 않습니다. 참고 바랍니다.", likes:95, comments:8, shares:4,
+          isFake:false
+        },
+        {
+          id:"s3-5", avatar:"⛅", avatarBg:"#d8f5e3", name:"기상청 공식", handle:"@kma_official", datetime:"2026.07.02 · 13:00",
+          verified:true, text:"내일 오전 전국 대부분 지역에 비 소식이 있습니다. 우산을 챙기세요 ☔", likes:140, comments:9, shares:30,
+          isFake:false
+        },
+        {
+          id:"s3-6", avatar:"📰", avatarBg:"#fff0d0", name:"OO지역뉴스", handle:"@local_news_official", datetime:"2026.06.27 · 10:00",
+          verified:true, text:"지역 축제가 이번 주말 시청 앞 광장에서 열립니다. 다양한 체험 부스가 준비되어 있습니다.", likes:80, comments:6, shares:5,
+          isFake:false
+        },
+        {
+          id:"s3-7", avatar:"🎤", avatarBg:"#e0f0ff", name:"OO엔터테인먼트 공식", handle:"@oo_ent_official", datetime:"2026.06.22 · 11:00",
+          verified:true, text:"저희 소속 아티스트의 새 앨범이 다음 달 발매됩니다. 많은 기대 부탁드립니다!", likes:3200, comments:410, shares:900,
+          isFake:false
+        },
+        {
+          id:"s3-8", avatar:"🤝", avatarBg:"#e0ffe8", name:"희망나눔재단", handle:"@hope_share_official", datetime:"2025.12.28 · 09:00",
+          verified:true, text:"이번 겨울 나눔 캠페인에 함께해주신 모든 분들께 감사드립니다. 모금액은 투명하게 공개할 예정입니다.", likes:210, comments:18, shares:40,
+          isFake:false
+        },
+        {
+          id:"s3-9", avatar:"🍚", avatarBg:"#ffe9c7", name:"급식후기", handle:"@meal_review_kr", datetime:"2026.07.02 · 08:00",
+          verified:false, text:"오늘 급식 진짜 맛있었어요! 후식으로 나온 푸딩 최고 👍", likes:38, comments:5, shares:0,
+          isFake:false
+        },
+        {
+          id:"s3-10", avatar:"⚽", avatarBg:"#e0e8ff", name:"스포츠 소식", handle:"@sports_news_kr", datetime:"2026.07.01 · 07:00",
+          verified:false, text:"어젯밤 경기에서 극적인 역전승을 거뒀습니다! 하이라이트 영상은 공식 채널에서 확인하세요.", likes:160, comments:22, shares:15,
+          isFake:false
+        }
+      ]
+    }
+  ];
+
+  /* =========================================================
+     점수 / 신뢰도 밸런스 상수
+  ========================================================= */
+  const SCORE = {
+    correctCatch: 15,       // 가짜 게시물을 맞게 신고했을 때
+    wrongAccuse: -8,        // 진짜 게시물을 잘못 신고했을 때
+    allFoundBonus: 20,      // 스테이지의 모든 가짜 게시물을 다 찾았을 때 보너스
+    overSuspicionPerExtra: 5, // 허용치를 넘는 과잉 신고 1개당 추가 감점
+    overSuspicionCap: 20      // 과잉 의심 감점의 최대값
+  };
+  const TRUST = {
+    correctCatch: 2,   // 가짜를 맞게 신고 -> 신뢰도 소폭 상승
+    wrongAccuse: -5,   // 진짜를 잘못 신고 -> 신뢰도 하락
+    missedFake: -10    // 가짜를 놓침 -> 신뢰도 큰 폭 하락 (확산 피해)
+  };
+
+  /* =========================================================
+     게임 진행 상태 (전역)
+  ========================================================= */
+  let currentStageIndex = 0;
+  let selectedSet = new Set();   // 현재 스테이지에서 "의심"으로 선택한 post id 모음
+  let score = 0;
+  let trust = 100;
+  let gameActive = false;        // 신고 처리 이전(=클릭 가능한 상태)인지 여부
+  let timeLeft = 0;
+  let timerId = null;
+  let totalCaught = 0;           // 전체 스테이지에서 맞게 신고한 임포스터 수
+  let totalFakesAll = 0;         // 전체 스테이지의 임포스터 총 개수
+
+  /* =========================================================
+     DOM 참조
+  ========================================================= */
+  const startScreen   = document.getElementById('startScreen');
+  const gameScreen    = document.getElementById('gameScreen');
+  const meetingScreen = document.getElementById('meetingScreen');
+  const finalScreen   = document.getElementById('finalScreen');
+
+  const feedGrid   = document.getElementById('feedGrid');
+  const reportBtn  = document.getElementById('reportBtn');
+
+  const hudStage      = document.getElementById('hudStage');
+  const hudStageTotal = document.getElementById('hudStageTotal');
+  const hudTime       = document.getElementById('hudTime');
+  const hudTimeWrap   = document.getElementById('hudTimeWrap');
+  const hudScore      = document.getElementById('hudScore');
+  const hudTrust      = document.getElementById('hudTrust');
+  const hudTrustEmoji = document.getElementById('hudTrustEmoji');
+  const hudSelected   = document.getElementById('hudSelected');
+
+  const meetingScoreDelta = document.getElementById('meetingScoreDelta');
+  const meetingTrustDelta = document.getElementById('meetingTrustDelta');
+  const perfectBanner     = document.getElementById('perfectBanner');
+  const spreadDamageBox   = document.getElementById('spreadDamageBox');
+  const recapGrid         = document.getElementById('recapGrid');
+  const meetingNextBtn    = document.getElementById('meetingNextBtn');
+
+  document.getElementById('startBtn').addEventListener('click', startGame);
+  document.getElementById('restartBtn').addEventListener('click', restartGame);
+  reportBtn.addEventListener('click', () => handleReport(false));
+  meetingNextBtn.addEventListener('click', goNextStage);
+  feedGrid.addEventListener('click', onFeedClick);
+
+  function showScreen(el){
+    [startScreen, gameScreen, meetingScreen, finalScreen].forEach(s => s.classList.remove('active'));
+    el.classList.add('active');
+  }
+
+  function clamp(v, min, max){ return Math.max(min, Math.min(max, v)); }
+
+  /* =========================================================
+     게임 시작 / 재시작
+  ========================================================= */
+  function startGame(){
+    currentStageIndex = 0;
+    score = 0;
+    trust = 100;
+    totalCaught = 0;
+    totalFakesAll = 0;
+    hudStageTotal.textContent = stages.length;
+    showScreen(gameScreen);
+    loadStage();
+  }
+
+  function restartGame(){
+    showScreen(startScreen);
+  }
+
+  /* =========================================================
+     스테이지 로드 (피드 렌더링 + 타이머 시작)
+  ========================================================= */
+  function loadStage(){
+    const stage = stages[currentStageIndex];
+    selectedSet = new Set();
+    gameActive = true;
+    timeLeft = stage.timeLimit;
+
+    feedGrid.innerHTML = stage.posts.map(post => renderPostCard(post)).join('');
+
+    hudStage.textContent = currentStageIndex + 1;
+    hudTime.textContent = timeLeft;
+    hudTimeWrap.classList.remove('warn');
+    hudScore.textContent = score;
+    updateTrustUI();
+    updateSelectedCountUI();
+    reportBtn.disabled = false;
+
+    clearInterval(timerId);
+    timerId = setInterval(tick, 1000);
+  }
+
+  function tick(){
+    timeLeft--;
+    hudTime.textContent = Math.max(timeLeft, 0);
+    if(timeLeft <= 10) hudTimeWrap.classList.add('warn');
+    if(timeLeft <= 0){
+      clearInterval(timerId);
+      handleReport(true); // 시간 종료 -> 자동 신고 처리
+    }
+  }
+
+  /* =========================================================
+     게시물 카드 렌더링 & 클릭(의심 선택) 처리
+  ========================================================= */
+  function renderPostCard(post, extraClass){
+    // 실제 인스타그램 게시물처럼: 프로필 -> 사진 -> 아이콘줄 -> 좋아요 -> 캡션 -> 계정아이디 -> 올린 날짜·시간
+    // 순서로 고정하고, 각 영역의 높이를 CSS에서 고정해 모든 카드 크기가 동일하게 유지됩니다.
+    // extraClass: 결과 화면에서 흑백/컬러 처리나 상태 배지를 추가하기 위한 선택적 클래스입니다.
+    return `
+      <div class="post-card ${extraClass || ''}" data-post-id="${post.id}">
+        <div class="post-card-header">
+          <div class="post-avatar-ring">
+            <div class="post-avatar" style="background:${post.avatarBg}">${post.avatar}</div>
+          </div>
+          <div class="post-meta">
+            <div class="post-name">${post.name}${post.verified ? ' <span class="verified-badge">✔</span>' : ''}</div>
+          </div>
+          <div class="post-menu-dots">⋯</div>
+        </div>
+
+        <div class="post-image-wrap">
+          <div class="post-image" style="background:${post.avatarBg}">${post.avatar}</div>
+        </div>
+
+        <div class="post-actions">
+          <span>❤️</span>
+          <span>💬</span>
+          <span>↗️</span>
+          <span class="spacer"></span>
+          <span class="bookmark">🔖</span>
+        </div>
+
+        <div class="post-likes">좋아요 ${post.likes.toLocaleString()}개</div>
+
+        <div class="post-caption"><b>${post.name}</b> ${post.text}</div>
+
+        <div class="post-footer">
+          <div class="post-handle-line">${post.handle}</div>
+          <div class="post-datetime-line">${post.datetime}</div>
+        </div>
+      </div>`;
+  }
+
+  function onFeedClick(e){
+    if(!gameActive) return;
+    const card = e.target.closest('.post-card');
+    if(!card) return;
+    toggleSuspect(card);
+  }
+
+  function toggleSuspect(card){
+    const id = card.dataset.postId;
+    const imageWrap = card.querySelector('.post-image-wrap');
+    if(selectedSet.has(id)){
+      selectedSet.delete(id);
+      card.classList.remove('selected');
+      const overlay = imageWrap.querySelector('.suspect-overlay');
+      if(overlay) overlay.remove();
+    } else {
+      selectedSet.add(id);
+      card.classList.add('selected');
+      const overlay = document.createElement('div');
+      overlay.className = 'suspect-overlay';
+      overlay.textContent = '🚩 의심 신고됨';
+      imageWrap.appendChild(overlay);
+    }
+    updateSelectedCountUI();
+  }
+
+  function updateSelectedCountUI(){
+    hudSelected.textContent = selectedSet.size;
+  }
+
+  function updateTrustUI(){
+    hudTrust.textContent = Math.round(trust) + '%';
+    let emoji = '😊';
+    if(trust < 20) emoji = '😱';
+    else if(trust < 50) emoji = '😟';
+    else if(trust < 80) emoji = '😐';
+    hudTrustEmoji.textContent = emoji;
+  }
+
+  /* =========================================================
+     판정 로직
+     - 게시물 하나하나를 4가지 결과 중 하나로 분류합니다.
+       caught      : 가짜를 맞게 신고함
+       missed      : 가짜인데 놓침 (확산 피해 발생)
+       wrongAccuse : 진짜인데 잘못 신고함
+       correctSkip : 진짜를 정확히 넘어감
+  ========================================================= */
+  function classifyPost(post, selected){
+    if(post.isFake && selected)  return 'caught';
+    if(post.isFake && !selected) return 'missed';
+    if(!post.isFake && selected) return 'wrongAccuse';
+    return 'correctSkip';
+  }
+
+  function computeStageResult(stage){
+    const posts = stage.posts;
+    const caught = [], missed = [], wrongAccuse = [], correctSkip = [];
+
+    posts.forEach(post => {
+      const selected = selectedSet.has(post.id);
+      const verdict = classifyPost(post, selected);
+      if(verdict === 'caught') caught.push(post);
+      else if(verdict === 'missed') missed.push(post);
+      else if(verdict === 'wrongAccuse') wrongAccuse.push(post);
+      else correctSkip.push(post);
+    });
+
+    const totalFakes = posts.filter(p => p.isFake).length;
+
+    let scoreDelta = 0;
+    let trustDelta = 0;
+    scoreDelta += caught.length * SCORE.correctCatch;
+    scoreDelta += wrongAccuse.length * SCORE.wrongAccuse;
+    trustDelta += caught.length * TRUST.correctCatch;
+    trustDelta += wrongAccuse.length * TRUST.wrongAccuse;
+    trustDelta += missed.length * TRUST.missedFake;
+
+    // 모든 가짜 게시물을 다 찾았다면 보너스 점수
+    let allFoundBonus = 0;
+    if(totalFakes > 0 && caught.length === totalFakes){
+      allFoundBonus = SCORE.allFoundBonus;
+      scoreDelta += allFoundBonus;
+    }
+
+    // 과잉 의심 감점: (가짜 개수 + 1)개보다 많이 신고하면 초과분만큼 추가 감점
+    const allowedSelections = totalFakes + 1;
+    let overSuspicionPenalty = 0;
+    if(selectedSet.size > allowedSelections){
+      overSuspicionPenalty = Math.min(
+        SCORE.overSuspicionCap,
+        (selectedSet.size - allowedSelections) * SCORE.overSuspicionPerExtra
+      );
+      scoreDelta -= overSuspicionPenalty;
+    }
+
+    return { caught, missed, wrongAccuse, correctSkip, totalFakes, scoreDelta, trustDelta, allFoundBonus, overSuspicionPenalty };
+  }
+
+  /* =========================================================
+     신고하기 처리 -> 긴급 회의 결과 화면 표시
+  ========================================================= */
+  function handleReport(){
+    if(!gameActive) return;
+    gameActive = false;
+    clearInterval(timerId);
+    reportBtn.disabled = true;
+
+    const stage = stages[currentStageIndex];
+    const result = computeStageResult(stage);
+
+    score = Math.max(0, score + result.scoreDelta);
+    trust = clamp(trust + result.trustDelta, 0, 100);
+    totalCaught += result.caught.length;
+    totalFakesAll += result.totalFakes;
+
+    renderMeetingScreen(result);
+    showScreen(meetingScreen);
+  }
+
+  /* =========================================================
+     긴급 회의 결과 화면 렌더링
+     - 진짜였던 게시물은 흑백으로, 임포스터(가짜)였던 게시물은 컬러 그대로 표시해
+       한눈에 "누가 임포스터였는지" 알아볼 수 있게 합니다.
+     - 가짜였던 게시물은 바로 그 게시물 위쪽에 임포스터 캐릭터가 나타나
+       왜 위험했는지 직접 설명합니다 (다크 배경 + 밝은 글자로 가독성을 확보).
+  ========================================================= */
+  const VERDICT_BADGE = {
+    caught:      { text:'✅ 신고 성공',            cls:'caught' },
+    missed:      { text:'⚠️ 놓쳤어요',             cls:'missed' },
+    wrongAccuse: { text:'❌ 잘못 신고함 (진짜였어요)', cls:'wrong' },
+    correctSkip: null // 정상적으로 넘어간 진짜 게시물은 배지 없이 흑백 처리만 합니다.
+  };
+
+  function renderRecapCard(post, verdict){
+    const isFake = post.isFake;
+    const extraClass = 'recap-card ' + (isFake ? 'is-fake' : 'is-real');
+    const cardHtml = renderPostCard(post, extraClass);
+    const badge = VERDICT_BADGE[verdict];
+    if(!badge) return cardHtml;
+    // 사진 영역(post-image-wrap) 안에 상태 배지를 끼워 넣어 헤더와 겹치지 않게 합니다.
+    return cardHtml.replace(
+      '<div class="post-image-wrap">',
+      `<div class="post-image-wrap"><div class="recap-status-badge ${badge.cls}">${badge.text}</div>`
+    );
+  }
+
+  function renderImpostorReveal(post, verdict){
+    // 임포스터 캐릭터(빨간 크루메이트)가 게시물 바로 위에서 왜 가짜였는지 설명합니다.
+    const status = verdict === 'caught'
+      ? '<div class="catch-status ok">✅ 여러분이 정확히 신고했어요!</div>'
+      : '<div class="catch-status bad">⚠️ 이번엔 놓쳤어요. 다음엔 더 빠르게 확인해봐요.</div>';
+
+    return `
+      <div class="impostor-reveal">
+        <div class="crewmate impostor"><div class="crewmate-visor"></div></div>
+        <div class="impostor-reveal-body">
+          <div class="impostor-reveal-title">🎭 <span class="who">${post.avatar} ${post.name}</span>이(가) 임포스터였어요! 추가 확인이 필요한 의심 신호가 있었습니다.</div>
+          <div class="reason-chips">${post.reasons.map(r => `<span class="chip">${r}</span>`).join('')}</div>
+          <p class="explain-text">${post.explanation}</p>
+          ${status}
+        </div>
+      </div>`;
+  }
+
+  function renderMeetingScreen(result){
+    // 점수/신뢰도 변화 요약
+    meetingScoreDelta.textContent = (result.scoreDelta >= 0 ? '+' : '') + result.scoreDelta;
+    meetingScoreDelta.classList.toggle('negative', result.scoreDelta < 0);
+    meetingTrustDelta.textContent = (result.trustDelta >= 0 ? '+' : '') + result.trustDelta + '%';
+    meetingTrustDelta.classList.toggle('negative', result.trustDelta < 0);
+
+    // 완벽 판정 배너 (가짜 다 찾고, 잘못 신고한 것도 없을 때)
+    const isPerfect = result.missed.length === 0 && result.wrongAccuse.length === 0 && result.totalFakes > 0;
+    perfectBanner.style.display = isPerfect ? 'block' : 'none';
+
+    // 확산 피해 안내
+    if(result.missed.length > 0){
+      const totalSpread = result.missed.reduce((sum, p) => sum + (p.spread || 0), 0);
+      spreadDamageBox.className = 'spread-damage-box';
+      spreadDamageBox.textContent = `⚠️ 놓친 가짜뉴스가 총 ${totalSpread.toLocaleString()}명에게 확산되었습니다.`;
+    } else {
+      spreadDamageBox.className = 'spread-damage-box safe';
+      spreadDamageBox.textContent = '✅ 이번 스테이지에서는 확산 피해가 없었습니다!';
+    }
+
+    const stage = stages[currentStageIndex];
+    const withVerdict = stage.posts.map(post => ({
+      post,
+      verdict: classifyPost(post, selectedSet.has(post.id))
+    }));
+
+    // 리캡 그리드: 각 칸(recap-cell)에 [임포스터였다면 캐릭터 설명] + [흑백/컬러 게시물 카드]를
+    // 함께 넣어서, 설명이 항상 해당 게시물 "바로 위"에 붙어 있도록 만듭니다.
+    recapGrid.innerHTML = withVerdict.map(v => {
+      const revealHtml = v.post.isFake ? renderImpostorReveal(v.post, v.verdict) : '';
+      const cardHtml = renderRecapCard(v.post, v.verdict);
+      return `<div class="recap-cell">${revealHtml}${cardHtml}</div>`;
+    }).join('');
+
+    // 다음 버튼 문구 (마지막 스테이지면 최종 결과로)
+    meetingNextBtn.textContent = (currentStageIndex === stages.length - 1) ? '최종 결과 보기' : '다음 스테이지';
+  }
+
+  /* =========================================================
+     다음 스테이지 / 최종 결과
+  ========================================================= */
+  function goNextStage(){
+    currentStageIndex++;
+    if(currentStageIndex < stages.length){
+      showScreen(gameScreen);
+      loadStage();
+    } else {
+      showFinalResult();
+    }
+  }
+
+  function computeRank(){
+    const catchPct = totalFakesAll ? (totalCaught / totalFakesAll) * 100 : 0;
+    const gradeValue = catchPct * 0.5 + trust * 0.5;
+    if(gradeValue >= 90) return { grade:'S', title:'팩트체크 마스터', emoji:'🏆' };
+    if(gradeValue >= 75) return { grade:'A', title:'디지털 탐정',   emoji:'🕵️' };
+    if(gradeValue >= 55) return { grade:'B', title:'검증 수습',     emoji:'🔍' };
+    if(gradeValue >= 35) return { grade:'C', title:'SNS 초보',      emoji:'📱' };
+    return { grade:'D', title:'낚시 주의', emoji:'🎣' };
+  }
+
+  function showFinalResult(){
+    document.getElementById('finalScore').textContent = score;
+    document.getElementById('finalTrust').textContent = Math.round(trust) + '%';
+    document.getElementById('finalCaught').textContent = totalCaught + '/' + totalFakesAll;
+
+    const rank = computeRank();
+    document.getElementById('rankGrade').textContent = rank.grade;
+    document.getElementById('rankEmoji').textContent = rank.emoji;
+    document.getElementById('rankTitle').textContent = rank.title;
+
+    showScreen(finalScreen);
+  }
+
+})();
+</script>
+</body>
+</html>
